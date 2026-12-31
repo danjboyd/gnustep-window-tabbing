@@ -198,6 +198,38 @@ clickBar (NSWindow *window, NSPoint point)
   [bar mouseDown: down];
 }
 
+/* The titles of a window's group, in tab order. */
+static NSString *
+tabOrder (NSWindow *window)
+{
+  NSArray *windows = [[window tabGroup] windows];
+  NSMutableArray *titles = [NSMutableArray array];
+  NSUInteger i;
+
+  for (i = 0; i < [windows count]; i++)
+    {
+      [titles addObject: [[windows objectAtIndex: i] title]];
+    }
+  return [titles componentsJoinedByString: @" "];
+}
+
+/* A delegate whose -newWindowForTab: makes a window and shows it, leaving
+   the group to the "+" that asked, as an app written for macOS does. */
+@interface ShowingTabDelegate : NSObject
+{
+@public
+  NSWindow *made;
+}
+@end
+
+@implementation ShowingTabDelegate
+- (void) newWindowForTab: (id)from
+{
+  made = makeWindow (@"Plus", NSWindowTabbingModeAutomatic);
+  [made makeKeyAndOrderFront: nil];
+}
+@end
+
 int
 main (int argc, char **argv)
 {
@@ -431,6 +463,75 @@ main (int argc, char **argv)
       spin ();
     }
   END_SET ("the \"+\" button of a window that isn't key")
+
+  START_SET ("where a new tab goes")
+    {
+      NSWindow *a, *b, *c, *d;
+      ShowingTabDelegate *plus = [ShowingTabDelegate new];
+      GSWindowTabBarView *view;
+      id appDelegate = [NSApp delegate];
+
+      if (getenv ("DISPLAY") == NULL)
+        {
+          SKIP ("no display")
+        }
+      [NSApp setDelegate: nil];
+
+      /* A tab added to the selected tab, then shown: the order a terminal's
+         New Tab uses (make the window, add it, show it). */
+      a = makeWindow (@"A", NSWindowTabbingModeAutomatic);
+      b = makeWindow (@"B", NSWindowTabbingModeAutomatic);
+      c = makeWindow (@"C", NSWindowTabbingModeAutomatic);
+      d = makeWindow (@"D", NSWindowTabbingModeAutomatic);
+      [a makeKeyAndOrderFront: nil];
+      spin ();
+      [a addTabbedWindow: b ordered: NSWindowAbove];
+      PASS_EQUAL (tabOrder (a), @"A B", "NSWindowAbove puts the new tab after the one it's added to");
+      [b makeKeyAndOrderFront: nil];
+      spin ();
+      PASS_EQUAL (tabOrder (a), @"A B", "and showing it leaves it there");
+      PASS ([[a tabGroup] selectedWindow] == b, "selected");
+
+      [b addTabbedWindow: c ordered: NSWindowAbove];
+      [c makeKeyAndOrderFront: nil];
+      spin ();
+      PASS_EQUAL (tabOrder (a), @"A B C", "a third goes after the second");
+
+      [[a tabGroup] setSelectedWindow: a];
+      [a makeKeyAndOrderFront: nil];
+      spin ();
+      [a addTabbedWindow: d ordered: NSWindowAbove];
+      [d makeKeyAndOrderFront: nil];
+      spin ();
+      PASS_EQUAL (tabOrder (a), @"A D B C", "one added to the first tab goes right after it");
+
+      /* The "+" of a tab in the middle (not the last, where "after it" and
+         "at the end" are the same): the delegate only makes and shows the
+         window. */
+      [[a tabGroup] setSelectedWindow: b];
+      [b makeKeyAndOrderFront: nil];
+      spin ();
+      [b setDelegate: (id)plus];
+      view = (GSWindowTabBarView *)GSWindowTabBarViewForWindow (b);
+      clickBar (b, NSMakePoint (NSMidX ([view newTabButtonRect]),
+                                NSMidY ([view newTabButtonRect])));
+      spin ();
+      PASS (plus->made != nil && [plus->made tabGroup] == [a tabGroup],
+            "the \"+\" puts the window it makes in the group");
+      PASS_EQUAL (tabOrder (a), @"A D B Plus C", "right after the tab whose \"+\" was pressed");
+
+      [b setDelegate: nil];
+      [plus->made close];
+      [d close];
+      [c close];
+      [b close];
+      [a close];
+      spin ();
+      [plus->made release];
+      [plus release];
+      [NSApp setDelegate: appDelegate];
+    }
+  END_SET ("where a new tab goes")
 
   START_SET ("in-window menu bars")
     {
