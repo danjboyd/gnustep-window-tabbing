@@ -340,6 +340,36 @@ main (int argc, char **argv)
             "whose neighbour tab is shown in its place");
     }
   END_SET ("reordering and dropping (what a dragged tab does)")
+  START_SET ("a member added beside another tab (addTabbedWindow:ordered:)")
+    {
+      FakeWindow *a = [FakeWindow named: @"A"];
+      FakeWindow *b = [FakeWindow named: @"B"];
+      FakeWindow *c = [FakeWindow named: @"C"];
+      FakeWindow *d = [FakeWindow named: @"D"];
+      NSWindowTabGroup *group = groupWith (c);
+
+      [group addWindow: (NSWindow *)a];
+      [group addWindow: (NSWindow *)b];
+      [group _insertWindow: c besideWindow: a above: YES];
+      PASS_EQUAL (names ([group windows]), ([NSArray arrayWithObjects: @"A", @"C", @"B", nil]),
+                  "a member moved rightwards goes right after the tab, not one further");
+      [group _insertWindow: c besideWindow: b above: NO];
+      PASS_EQUAL (names ([group windows]), ([NSArray arrayWithObjects: @"A", @"C", @"B", nil]),
+                  "or right before it");
+      [group _insertWindow: b besideWindow: a above: NO];
+      PASS_EQUAL (names ([group windows]), ([NSArray arrayWithObjects: @"B", @"A", @"C", nil]),
+                  "a member moved leftwards goes right before the tab");
+      [group _insertWindow: b besideWindow: c above: YES];
+      PASS_EQUAL (names ([group windows]), ([NSArray arrayWithObjects: @"A", @"C", @"B", nil]),
+                  "or after the last tab, to the end");
+      [group _insertWindow: d besideWindow: a above: YES];
+      PASS_EQUAL (names ([group windows]), ([NSArray arrayWithObjects: @"A", @"D", @"C", @"B", nil]),
+                  "a new window goes right after the tab");
+      [group _insertWindow: (FakeWindow *)nil besideWindow: a above: YES];
+      [group _insertWindow: a besideWindow: a above: YES];
+      PASS ([[group windows] count] == 4, "nil, or the anchor itself, changes nothing");
+    }
+  END_SET ("a member added beside another tab (addTabbedWindow:ordered:)")
 
   START_SET ("slots while a tab is dragged")
     {
