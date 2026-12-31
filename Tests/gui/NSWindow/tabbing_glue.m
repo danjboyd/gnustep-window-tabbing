@@ -469,6 +469,7 @@ main (int argc, char **argv)
       NSWindow *a, *b, *c, *d;
       ShowingTabDelegate *plus = [ShowingTabDelegate new];
       GSWindowTabBarView *view;
+      id appDelegate = [NSApp delegate];
 
       if (getenv ("DISPLAY") == NULL)
         {
@@ -504,26 +505,31 @@ main (int argc, char **argv)
       spin ();
       PASS_EQUAL (tabOrder (a), @"A D B C", "one added to the first tab goes right after it");
 
-      /* The "+": the delegate only makes and shows the window. */
-      [[a tabGroup] setSelectedWindow: c];
-      [c makeKeyAndOrderFront: nil];
+      /* The "+" of a tab in the middle (not the last, where "after it" and
+         "at the end" are the same): the delegate only makes and shows the
+         window. */
+      [[a tabGroup] setSelectedWindow: b];
+      [b makeKeyAndOrderFront: nil];
       spin ();
-      [c setDelegate: (id)plus];
-      view = (GSWindowTabBarView *)GSWindowTabBarViewForWindow (c);
-      clickBar (c, NSMakePoint (NSMidX ([view newTabButtonRect]),
+      [b setDelegate: (id)plus];
+      view = (GSWindowTabBarView *)GSWindowTabBarViewForWindow (b);
+      clickBar (b, NSMakePoint (NSMidX ([view newTabButtonRect]),
                                 NSMidY ([view newTabButtonRect])));
       spin ();
       PASS (plus->made != nil && [plus->made tabGroup] == [a tabGroup],
             "the \"+\" puts the window it makes in the group");
-      PASS_EQUAL (tabOrder (a), @"A D B C Plus", "after the tab whose \"+\" was pressed");
+      PASS_EQUAL (tabOrder (a), @"A D B Plus C", "right after the tab whose \"+\" was pressed");
 
-      [c setDelegate: nil];
+      [b setDelegate: nil];
       [plus->made close];
       [d close];
       [c close];
       [b close];
       [a close];
       spin ();
+      [plus->made release];
+      [plus release];
+      [NSApp setDelegate: appDelegate];
     }
   END_SET ("where a new tab goes")
 
